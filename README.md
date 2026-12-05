@@ -4,7 +4,7 @@
 
 It is built against MCP revision [`2026-07-28`](https://modelcontextprotocol.io/specification/2026-07-28), the stateless one, and serves clients of `2025-11-25`, `2025-06-18` and `2025-03-26` from the same endpoint. Those clients begin with `initialize`, as the official MCP Inspector still does.
 
-> **Status: unreleased.** Everything below is implemented and tested end to end over HTTP and stdio, and against the official MCP Inspector CLI (2.16, which speaks `2025-11-25`) on both transports. The API may change before a first release.
+> **Status: 0.1, on Packagist.** Everything below is implemented and tested end to end over HTTP and stdio, and against the official MCP Inspector CLI (2.16, which speaks `2025-11-25`) on both transports. The API may change before 1.0.
 
 ## Installation
 
