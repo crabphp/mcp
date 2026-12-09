@@ -2,7 +2,7 @@
 
 Crab MCP follows [semantic versioning](https://semver.org). Before 1.0, a minor version may break what an application writes; the entry says what to change.
 
-## Unreleased
+## 0.1.4 — 2026-12-09
 
 - `#[Tool]` takes `arguments:`, what each argument is for by its name, sent as the `description` of its property in the tool's `inputSchema`; a dot reaches a field of an object or of a list's objects (`'owner.email'`). A name the tool does not take stops the application when it is defined.
 - Discovery lists a third tool, `tools_read` (`discovery(read: ...)`), hinted read-only: it calls the tools marked `readOnly: true` and refuses any other with an error naming the call tool. **A server with discovery now lists three tools of its own;** one that has a tool named `tools_read` gives the read tool another name.
