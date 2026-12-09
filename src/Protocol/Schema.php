@@ -43,6 +43,79 @@ final class Schema
     }
 
     /**
+     * The schema with what a #[Tool] says of its arguments, each as the
+     * "description" of the property it names. A name with dots is a field
+     * of an object, or of each object of a list: "owner.email",
+     * "lines.quantity". A name that is no property throws a
+     * LogicException, since a description of nothing was meant for
+     * something.
+     *
+     * @see https://json-schema.org/draft/2020-12/json-schema-validation#section-9.1
+     * @param array<string, mixed> $schema The validator's, before it is cleaned.
+     * @param array<mixed> $descriptions Each argument's name with what it is for.
+     * @param string $where The tool, for messages.
+     * @return array<string, mixed>
+     */
+    public static function describe(array $schema, array $descriptions, string $where): array
+    {
+        foreach ($descriptions as $name => $description) {
+            if (!is_string($name) || !is_string($description) || trim($description) === '') {
+                throw new \LogicException(
+                    "{$where} must name each argument with what it is for, as in arguments: ['id' => 'The product to show.'].",
+                );
+            }
+            $properties = $schema['properties'] ?? null;
+            $takes = is_array($properties) ? array_keys($properties) : [];
+            $schema = self::described($schema, explode('.', $name), $description) ?? throw new \LogicException(
+                "{$where} describes the argument {$name}, which it does not take; it takes "
+                . ($takes === [] ? 'none' : implode(', ', $takes))
+                . '. Name an argument as it is in the input, with a dot before a field inside one, such as owner.email.',
+            );
+        }
+        return $schema;
+    }
+
+    /**
+     * The schema with a description at the path, or null when the path
+     * leads to no property.
+     *
+     * @param array<mixed> $schema
+     * @param non-empty-list<string> $path
+     * @return array<mixed>|null
+     */
+    private static function described(array $schema, array $path, string $description): ?array
+    {
+        $items = $schema['items'] ?? null;
+        if (!isset($schema['properties']) && is_array($items)) {
+            // A list's fields are those of each of its items.
+            $inside = self::described($items, $path, $description);
+            if ($inside === null) {
+                return null;
+            }
+            $schema['items'] = $inside;
+            return $schema;
+        }
+        $name = $path[0];
+        $rest = array_slice($path, 1);
+        $properties = $schema['properties'] ?? null;
+        if (!is_array($properties) || !is_array($properties[$name] ?? null)) {
+            return null;
+        }
+        $property = $properties[$name];
+        if ($rest === []) {
+            $property['description'] = $description;
+        } else {
+            $property = self::described($property, $rest, $description);
+            if ($property === null) {
+                return null;
+            }
+        }
+        $properties[$name] = $property;
+        $schema['properties'] = $properties;
+        return $schema;
+    }
+
+    /**
      * One property's schema, {} when it says nothing.
      */
     private static function property(mixed $property): mixed

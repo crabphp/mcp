@@ -162,8 +162,18 @@ final class McpDefinition implements Definition
                     $declaration->discovery['call'],
                     $declaration->discovery['always'],
                     $declaration->discovery['groups'],
+                    $declaration->discovery['read'],
+                    $declaration->discovery['example'],
                 );
-                foreach ([$discovery->search, $discovery->call] as $named) {
+                $ours = [$discovery->search, $discovery->read, $discovery->call];
+                if (count(array_unique($ours)) !== count($ours)) {
+                    throw new \LogicException(
+                        "The MCP server {$path} names its discovery tools "
+                        . implode(', ', $ours)
+                        . '; the one that searches, the one that reads and the one that calls each have a name of their own.',
+                    );
+                }
+                foreach ($ours as $named) {
                     if (isset($tools[$named]) || !ToolInfo::validName($named)) {
                         throw new \LogicException(
                             "The MCP server {$path} names a discovery tool {$named}, which "

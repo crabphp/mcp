@@ -277,7 +277,7 @@ final readonly class Server
 
     /**
      * The tools the caller may see; with discovery, those it asked for by
-     * "?tools=", or the few it always lists and its own two.
+     * "?tools=", or the few it always lists and its own three.
      *
      * @see https://modelcontextprotocol.io/specification/2026-07-28/server/tools#listing-tools
      * @return array<string, mixed>
@@ -355,9 +355,10 @@ final readonly class Server
         if ($discovery !== null && $name === $discovery->search) {
             return $discovery->search($arguments, $this->visible($request));
         }
-        $wrapped = $discovery !== null && $name === $discovery->call;
-        if ($wrapped) {
-            [$name, $arguments] = $discovery->unwrap($arguments);
+        $through = $discovery !== null && in_array($name, [$discovery->call, $discovery->read], true) ? $name : null;
+        $wrapped = $through !== null;
+        if ($through !== null) {
+            [$name, $arguments] = $discovery->unwrap($through, $arguments);
         }
         // A tool the filter hides is still called: what answers it says why it refuses, as it would to a request.
         $tool = $this->tools[$name] ?? null;
@@ -366,6 +367,12 @@ final readonly class Server
                 return ToolResult::error("Unknown tool: {$name}. Find tools with {$discovery?->search}.")->toArray();
             }
             throw McpError::invalidParams("Unknown tool: {$name}.");
+        }
+        if ($through !== null && $through === $discovery?->read && $tool->info()->readOnly !== true) {
+            // Nothing was called, so nothing is told to listeners.
+            return ToolResult::error(
+                "{$name} is not marked read-only, and {$through} calls only tools that are. Call it with {$discovery->call}.",
+            )->toArray();
         }
         try {
             $call = $tool->call($arguments, $request);

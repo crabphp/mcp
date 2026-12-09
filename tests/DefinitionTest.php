@@ -11,9 +11,14 @@ use Crab\Mcp\McpDefinition;
 use Crab\Mcp\Servers;
 use Crab\Mcp\Tests\Fixtures\Duplicate;
 use Crab\Mcp\Tests\Fixtures\ListProducts;
+use Crab\Mcp\Tests\Fixtures\Misdescribed;
+use Crab\Mcp\Tests\Fixtures\Misnested;
+use Crab\Mcp\Tests\Fixtures\Misrouted;
 use Crab\Mcp\Tests\Fixtures\Notes;
 use Crab\Mcp\Tests\Fixtures\ShowProduct;
+use Crab\Mcp\Tests\Fixtures\Undescribed;
 use Crab\Mcp\Tests\Fixtures\Unmarked;
+use Crab\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 final class DefinitionTest extends McpTestCase
@@ -34,6 +39,25 @@ final class DefinitionTest extends McpTestCase
         yield 'a tool that is not a class' => [
             static fn() => Mcp::server('/mcp')->tools('App\Nothing'),
             'is not a class',
+        ];
+        yield 'a description of no argument' => [
+            static fn() => Mcp::server('/mcp')->tools(Misdescribed::class),
+            'Misdescribed, a tool of the MCP server /mcp, describes the argument colour, which it does not take; it takes id.',
+        ];
+        yield 'a description of no field of an argument' => [
+            static fn() => Mcp::server('/mcp')->tools(Misnested::class),
+            'describes the argument maker.city, which it does not take; it takes name, maker, parts, note. Name an argument as it is in the input, with a dot before a field inside one, such as owner.email.',
+        ];
+        yield 'descriptions without names' => [
+            static fn() => Mcp::server('/mcp')->tools(Undescribed::class),
+            "must name each argument with what it is for, as in arguments: ['id' => 'The product to show.'].",
+        ];
+        yield 'a route tool describing no argument' => [
+            static function (): void {
+                Route::get('/stock/{id:\d+}', [Misrouted::class, 'show']);
+                Mcp::server('/mcp')->fromRoutes();
+            },
+            'The route GET /stock/{id:\d+}, a tool of the MCP server /mcp, describes the argument warehouse, which it does not take; it takes id.',
         ];
         yield 'a resource not marked' => [
             static fn() => Mcp::server('/mcp')->resources(ShowProduct::class),

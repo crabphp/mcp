@@ -24,7 +24,9 @@ final readonly class Orders
     /**
      * @return array<string, mixed>
      */
-    #[Tool('orders_list', 'Lists a project\'s orders.', readOnly: true)]
+    #[Tool('orders_list', 'Lists a project\'s orders.', readOnly: true, arguments: [
+        'status' => 'Left out or null: orders of every status.',
+    ])]
     public function index(int $id, #[FromQuery] int $per_page = 10, #[FromQuery] ?string $status = null): array
     {
         return ['project' => $id, 'per_page' => $per_page, 'status' => $status];
@@ -33,7 +35,10 @@ final readonly class Orders
     /**
      * @return array<string, mixed>
      */
-    #[Tool('order_create', 'Creates an order in a project.', readOnly: false)]
+    #[Tool('order_create', 'Creates an order in a project.', readOnly: false, arguments: [
+        'id' => 'The project the order is in.',
+        'quantity' => 'How many of the item, 1 or more.',
+    ])]
     public function create(
         int $id,
         #[Fields(['item' => 'string', 'quantity' => ['int', new Range(min: 1)]])]

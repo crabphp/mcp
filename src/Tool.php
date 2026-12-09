@@ -24,6 +24,17 @@ namespace Crab\Mcp;
  *
  * The hints are what a client may show or weigh; they promise nothing.
  *
+ * What an argument's name and type do not say, $arguments says, each as
+ * the "description" of its property in the tool's inputSchema:
+ *
+ *     #[Tool('site_create', 'Creates a site.', arguments: [
+ *         'daemon' => 'Left out: the preset\'s daemon. null: none.',
+ *         'owner.email' => 'Where the site\'s notices are sent.',
+ *     ])]
+ *
+ * A dot reaches a field of an object, or of each object of a list. A name
+ * the tool does not take stops the application when it is defined.
+ *
  * @see https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool
  */
 #[\Attribute(\Attribute::TARGET_CLASS | \Attribute::TARGET_METHOD)]
@@ -37,6 +48,7 @@ final readonly class Tool
      * @param bool|null $destructive What it changes it may delete or overwrite.
      * @param bool|null $idempotent Calling it again with the same arguments changes nothing more.
      * @param bool|null $openWorld It reaches outside the application, as a web search does.
+     * @param array<string, string> $arguments What each argument is for, by its name, for the model.
      */
     public function __construct(
         public string $name,
@@ -46,5 +58,6 @@ final readonly class Tool
         public ?bool $destructive = null,
         public ?bool $idempotent = null,
         public ?bool $openWorld = null,
+        public array $arguments = [],
     ) {}
 }

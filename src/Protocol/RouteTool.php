@@ -126,6 +126,7 @@ final readonly class RouteTool implements ToolHandle
         if (Schema::hasFile($schema)) {
             throw new \LogicException("{$where} takes a file, which a tool's JSON arguments cannot carry.");
         }
+        $schema = Schema::describe($schema, $tool->arguments, $where);
         $signature = $router->signature($route);
         $class = $signature instanceof \ReflectionMethod ? $signature->getDeclaringClass()->getName() : 'Closure';
         $method = $signature?->getName() ?? '';

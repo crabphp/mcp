@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Crab\Mcp\Tests;
 
 use Crab\Mcp\Mcp;
+use Crab\Mcp\Tests\Fixtures\AddProduct;
 use Crab\Mcp\Tests\Fixtures\Countdown;
 use Crab\Mcp\Tests\Fixtures\Crash;
 use Psr\Log\AbstractLogger;
@@ -45,6 +46,66 @@ final class ToolsTest extends McpTestCase
             $tools[0],
         );
         self::assertSame(['destructiveHint' => false], $tools[3]['annotations']);
+    }
+
+    public function testWhatAToolSaysOfItsArgumentsIsInItsInputSchema(): void
+    {
+        $app = self::app(static fn() => Mcp::server('/mcp')->tools(AddProduct::class));
+
+        $schema = self::answer($app, 'tools/list')['tools'][0]['inputSchema'];
+
+        self::assertSame(
+            [
+                'type' => 'object',
+                'properties' => [
+                    'name' => ['type' => 'string'],
+                    'maker' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'name' => ['type' => 'string'],
+                            'country' => ['type' => 'string', 'default' => 'VN', 'description' => 'Its ISO 3166 code.'],
+                        ],
+                        'required' => ['name'],
+                        'description' => 'Who makes it.',
+                    ],
+                    'parts' => [
+                        'type' => 'array',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'sku' => ['type' => 'string'],
+                                'quantity' => [
+                                    'type' => 'integer',
+                                    'default' => 1,
+                                    'description' => 'How many of the part one product takes.',
+                                ],
+                            ],
+                            'required' => ['sku'],
+                        ],
+                        'default' => [],
+                    ],
+                    'note' => [
+                        'type' => ['string', 'null'],
+                        'default' => null,
+                        'description' => 'Left out or null: no note.',
+                    ],
+                ],
+                'required' => ['name', 'maker'],
+            ],
+            $schema,
+        );
+    }
+
+    public function testADescribedToolIsCalledAsAnyOther(): void
+    {
+        $app = self::app(static fn() => Mcp::server('/mcp')->tools(AddProduct::class));
+
+        $result = self::answer($app, 'tools/call', [
+            'name' => 'add_product',
+            'arguments' => ['name' => 'Kite', 'maker' => ['name' => 'Windy'], 'parts' => [['sku' => 'K-1']]],
+        ]);
+
+        self::assertSame('Added Kite.', $result['content'][0]['text']);
     }
 
     public function testAToolWithoutInputTakesAnEmptyObject(): void

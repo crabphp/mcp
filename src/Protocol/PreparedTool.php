@@ -89,6 +89,7 @@ final readonly class PreparedTool implements ToolHandle
                 "{$where} takes a file, which a tool's JSON arguments cannot carry. Take the file's URL or its text instead.",
             );
         }
+        $schema = Schema::describe($schema, $tool->arguments, $where);
         $return = $action->signature()->getReturnType();
         if ($return instanceof \ReflectionNamedType && is_a($return->getName(), ResponseInterface::class, true)) {
             throw new \LogicException(

@@ -59,7 +59,7 @@ Mcp::server('/mcp')
 | `fromRoutes()` | Takes as tools the application's routes whose action is marked `#[Tool]`; see [Route tools](#route-tools) |
 | `filter()` | A `ToolFilter` deciding which tools each request is shown |
 | `maxResult()` | The most bytes a tool's result may be; a larger one is refused with which arguments ask for less |
-| `discovery()` | Lists a few tools and a search and a call tool instead of every tool; see [Discovery](#discovery) |
+| `discovery()` | Lists a few tools and a search, a read and a call tool instead of every tool; see [Discovery](#discovery) |
 
 Declaring a path again gives the same server, so a plugin listed after `McpPlugin` can add its own tools in `register()`: `$container->get(Servers::class)->server('/mcp')->tools([...])`.
 
@@ -86,6 +86,7 @@ final readonly class ShowProduct
 ```
 
 - **Input.** `handle()` takes the arguments as one input class or a `#[Fields]` `Data`, exactly as an action takes a body, and its `inputSchema` is the validator's JSON Schema of it. A tool with no input takes `{}`. It may also take the user (a class implementing `Identity`) and the request. It cannot take query fields or files.
+- **Arguments.** What a name and a type do not say, `arguments:` on `#[Tool]` says, each as the `description` of its property in the `inputSchema`; see [Describing arguments](#describing-arguments).
 - **Output.** A return type that is a plain class (its constructor promotes every public property, recursively) becomes the tool's `outputSchema`. Whatever data the tool returns is sent as `structuredContent`, with its JSON as a text block for clients that read only content. Dates are ISO 8601 text and enums their values, as in a route's JSON.
 - **Other returns.** A string is sent as text and `null` as no content. Content blocks (`Text`, `Image`, `Audio`, `ResourceLink`, `EmbeddedResource`), or a list of them, are sent as they are. `ToolResult` covers anything else: `ToolResult::structured($data, ...$content)` and `ToolResult::error('...')`.
 - **Errors the model can act on.** Arguments that do not fit, a `ToolError`, and an exception the framework would answer with a 4xx (such as `HttpException(404, ...)`) are all sent as the tool's result with `isError: true` and a readable message.
@@ -93,6 +94,21 @@ final readonly class ShowProduct
 - **Hints.** `title`, `readOnly`, `destructive`, `idempotent` and `openWorld` on `#[Tool]` become the tool's title and annotations. Clients may show or weigh them; they promise nothing.
 
 A tool may be a route action too: the same class can be listed on a server and given to `Route::post()`.
+
+### Describing arguments
+
+The validator's schema says what an argument's type and rules are; it cannot say what leaving one out means. `arguments:` names the arguments worth a sentence, and each becomes the [`description`](https://json-schema.org/draft/2020-12/json-schema-validation#section-9.1) of its property:
+
+```php
+#[Tool('site_create', 'Creates a site on a server.', arguments: [
+    'daemon' => 'Left out: the preset\'s daemon. null: none.',
+    'owner.email' => 'Where the site\'s notices are sent.',
+    'aliases.redirect' => 'Whether the alias redirects to the domain.',
+])]
+public function create(int $server, NewSite $site): Site { ... }
+```
+
+A dot reaches a field of an object, or of each object of a list. It is the same for a route tool, whose path parameters, query fields and body fields are one object. A name that is not an argument of the tool stops startup with a message listing the ones it takes, so a description never outlives a field that was renamed.
 
 ### Progress
 
@@ -180,16 +196,27 @@ What a listener throws is logged and changes nothing of the answer.
 
 ## Discovery
 
-A server with many tools costs a model their descriptions before it starts. `discovery()` lists only a few tools and two of its own: one that searches the tools by words or by group, and one that calls a tool found.
+A server with many tools costs a model their descriptions before it starts. `discovery()` lists only a few tools and three of its own: one that searches the tools by words or by group, one that calls a tool found that only reads, and one that calls any tool found.
 
 ```php
 Mcp::server('/mcp')
     ->fromRoutes()
-    ->discovery('shop_search', 'shop_call', always: ['projects_list'], groups: ['error' => 'errors']);
+    ->discovery(
+        'shop_search',
+        'shop_call',
+        always: ['projects_list'],
+        groups: ['error' => 'errors'],
+        read: 'shop_read',
+        example: 'refund order',
+    );
 ```
+
+They are named `tools_search`, `tools_call` and `tools_read` until said otherwise.
 
 - **Groups.** A tool's group is the first word of its name, before `_`. `groups:` names another group for a word.
 - **Listing.** `/mcp?tools=all` lists every tool instead, and `/mcp?tools=errors,content` those groups beside the discovery tools.
+- **Reading.** The read tool calls only the tools marked `readOnly: true`, and is itself hinted `readOnlyHint: true`, which the call tool cannot be. A client that asks a person before a tool that may change something can then let a model look without asking each time. Any other tool it refuses, with an error naming the call tool. Like every [annotation](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#tool-annotations) it is a hint: what guards a tool is still the route or the action behind it, so mark `readOnly` only what changes nothing.
+- **Example.** `example:` is a few words a search of this server might be, said in the search tool's description; without it the description gives none.
 - **Calling.** Every tool can still be called by name. The filter holds for searching as for listing.
 
 ## Resources

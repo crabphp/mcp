@@ -25,7 +25,14 @@ final class DiscoveryTest extends McpTestCase
             });
             $server = Mcp::server('/mcp')
                 ->fromRoutes()
-                ->discovery('shop_search', 'shop_call', always: ['whoami'], groups: ['order' => 'orders']);
+                ->discovery(
+                    'shop_search',
+                    'shop_call',
+                    always: ['whoami'],
+                    groups: ['order' => 'orders'],
+                    read: 'shop_read',
+                    example: 'delete order',
+                );
             if ($filtered) {
                 $server->filter(WriteHeader::class);
             }
@@ -50,7 +57,7 @@ final class DiscoveryTest extends McpTestCase
     {
         $tools = self::answer(self::discovering(), 'tools/list')['tools'];
 
-        self::assertSame(['whoami', 'shop_search', 'shop_call'], array_column($tools, 'name'));
+        self::assertSame(['whoami', 'shop_search', 'shop_read', 'shop_call'], array_column($tools, 'name'));
         self::assertSame(['orders', 'whoami'], $tools[1]['inputSchema']['properties']['group']['enum']);
         self::assertStringContainsString('The groups are orders, whoami.', $tools[1]['description']);
     }
@@ -72,7 +79,16 @@ final class DiscoveryTest extends McpTestCase
             array_column($all, 'name'),
         );
         self::assertSame(
-            ['order_create', 'order_delete', 'order_show', 'orders_list', 'whoami', 'shop_search', 'shop_call'],
+            [
+                'order_create',
+                'order_delete',
+                'order_show',
+                'orders_list',
+                'whoami',
+                'shop_search',
+                'shop_read',
+                'shop_call',
+            ],
             array_column($orders, 'name'),
         );
     }
@@ -126,6 +142,122 @@ final class DiscoveryTest extends McpTestCase
 
         self::assertTrue($result['isError']);
         self::assertSame('Unknown tool: nope. Find tools with shop_search.', $result['content'][0]['text']);
+    }
+
+    public function testTheSearchToolNamesBothToolsThatCallAndTheServersOwnExample(): void
+    {
+        $search = self::answer(self::discovering(), 'tools/list')['tools'][1];
+
+        self::assertStringContainsString(
+            'with shop_read those whose readOnly is true, with shop_call any other.',
+            $search['description'],
+        );
+        self::assertStringContainsString(
+            'words for what you want to do, such as "delete order",',
+            $search['description'],
+        );
+    }
+
+    public function testWithoutAnExampleTheSearchToolGivesNone(): void
+    {
+        $app = self::app(
+            static fn() => Mcp::server('/mcp')
+                ->tools(\Crab\Mcp\Tests\Fixtures\ListProducts::class)
+                ->discovery(),
+        );
+
+        $tools = self::answer($app, 'tools/list')['tools'];
+
+        self::assertSame(['tools_search', 'tools_read', 'tools_call'], array_column($tools, 'name'));
+        self::assertStringContainsString(
+            'Give query, words for what you want to do for the best',
+            $tools[0]['description'],
+        );
+        self::assertStringNotContainsString('such as', $tools[0]['description']);
+    }
+
+    public function testAnExampleIsAFewPlainWords(): void
+    {
+        self::app(static fn() => null);
+
+        $this->expectExceptionMessage('it is a few plain words, such as create site, or left out.');
+
+        Mcp::server('/mcp')->discovery(example: ' ');
+    }
+
+    public function testTheReadToolIsHintedReadOnlyAndTheCallToolIsNot(): void
+    {
+        $tools = array_column(self::answer(self::discovering(), 'tools/list')['tools'], null, 'name');
+
+        self::assertSame(['readOnlyHint' => true], $tools['shop_read']['annotations']);
+        self::assertSame(['readOnlyHint' => false], $tools['shop_call']['annotations']);
+        self::assertSame($tools['shop_call']['inputSchema'], $tools['shop_read']['inputSchema']);
+        self::assertStringContainsString('call it with shop_call.', $tools['shop_read']['description']);
+    }
+
+    public function testReadRunsAToolMarkedReadOnly(): void
+    {
+        $result = self::call(self::discovering(), 'shop_read', ['tool' => 'orders_list', 'arguments' => ['id' => 4]]);
+
+        self::assertFalse($result['isError']);
+        self::assertSame(4, $result['structuredContent']['project']);
+    }
+
+    public function testReadRefusesAToolNotMarkedReadOnlyAndNamesTheCallTool(): void
+    {
+        $result = self::call(self::discovering(), 'shop_read', ['tool' => 'order_delete', 'arguments' => ['id' => 4]]);
+
+        self::assertTrue($result['isError']);
+        self::assertSame(
+            'order_delete is not marked read-only, and shop_read calls only tools that are. Call it with shop_call.',
+            $result['content'][0]['text'],
+        );
+    }
+
+    public function testReadRefusesAToolThatSaysNothingOfReading(): void
+    {
+        $app = self::app(
+            static fn() => Mcp::server('/mcp')
+                ->tools(\Crab\Mcp\Tests\Fixtures\ListProducts::class)
+                ->discovery(),
+        );
+
+        $result = self::call($app, 'tools_read', ['tool' => 'list_products']);
+
+        self::assertTrue($result['isError']);
+        self::assertStringContainsString('Call it with tools_call.', $result['content'][0]['text']);
+    }
+
+    public function testReadOfAnUnknownToolSaysWhereToFindOne(): void
+    {
+        $result = self::call(self::discovering(), 'shop_read', ['tool' => 'nope']);
+
+        self::assertTrue($result['isError']);
+        self::assertSame('Unknown tool: nope. Find tools with shop_search.', $result['content'][0]['text']);
+    }
+
+    public function testReadWithoutAToolSaysWhatItTakes(): void
+    {
+        $response = self::send(
+            self::discovering(),
+            'tools/call',
+            self::params(['name' => 'shop_read', 'arguments' => new \stdClass()]),
+            ['X-Key' => 'open'],
+        );
+
+        self::assertSame(
+            'shop_read names the tool to call in tool, from shop_search.',
+            self::decode($response)['error']['message'],
+        );
+    }
+
+    public function testDiscoverysToolsEachHaveANameOfTheirOwn(): void
+    {
+        $app = self::app(static fn() => Mcp::server('/mcp')->discovery(call: 'tools', read: 'tools'));
+
+        $this->expectExceptionMessage('each have a name of their own.');
+
+        $app->define();
     }
 
     public function testAToolIsStillCalledByItsName(): void

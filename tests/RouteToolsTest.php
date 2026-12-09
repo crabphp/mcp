@@ -75,7 +75,11 @@ final class RouteToolsTest extends McpTestCase
                 'properties' => [
                     'id' => ['type' => 'integer'],
                     'per_page' => ['type' => 'integer', 'default' => 10],
-                    'status' => ['type' => ['string', 'null'], 'default' => null],
+                    'status' => [
+                        'type' => ['string', 'null'],
+                        'default' => null,
+                        'description' => 'Left out or null: orders of every status.',
+                    ],
                 ],
                 'required' => ['id'],
                 'additionalProperties' => false,
@@ -84,6 +88,16 @@ final class RouteToolsTest extends McpTestCase
         );
         self::assertSame(['id', 'item', 'quantity'], array_keys($tools[0]['inputSchema']['properties']));
         self::assertSame(['id', 'item', 'quantity'], $tools[0]['inputSchema']['required']);
+        // A path parameter and a body field are described alike: they are one object's properties.
+        self::assertSame(
+            ['type' => 'integer', 'description' => 'The project the order is in.'],
+            $tools[0]['inputSchema']['properties']['id'],
+        );
+        self::assertSame(
+            'How many of the item, 1 or more.',
+            $tools[0]['inputSchema']['properties']['quantity']['description'],
+        );
+        self::assertArrayNotHasKey('description', $tools[0]['inputSchema']['properties']['item']);
         self::assertSame(['readOnlyHint' => false, 'destructiveHint' => true], $tools[1]['annotations']);
     }
 

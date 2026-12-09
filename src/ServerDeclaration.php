@@ -62,7 +62,7 @@ final class ServerDeclaration
     public private(set) ?int $maxResult = null;
 
     /**
-     * @var array{search: string, call: string, always: list<string>, groups: array<string, string>}|null
+     * @var array{search: string, call: string, always: list<string>, groups: array<string, string>, read: string, example: string|null}|null
      */
     public private(set) ?array $discovery = null;
 
@@ -229,30 +229,47 @@ final class ServerDeclaration
     }
 
     /**
-     * Lists a few tools and two of discovery's own instead of every tool:
-     * one that searches the tools by words or by group, and one that calls
-     * a tool found. A model then reads a tool's description when it needs
+     * Lists a few tools and three of discovery's own instead of every
+     * tool: one that searches the tools by words or by group, one that
+     * calls a tool found that is marked readOnly, and one that calls any
+     * tool found. A model then reads a tool's description when it needs
      * the tool. "?tools=all" on the endpoint lists every tool, and
      * "?tools=a,b" those groups. Every tool can still be called by name.
+     *
+     * The tool that reads is hinted read-only, so that a client may let a
+     * model look without asking a person each time; it refuses a tool not
+     * marked readOnly, naming the one that calls. It is a hint like any
+     * other: what guards a tool is the route or action behind it.
      *
      * A tool's group is the first word of its name, before "_"; $groups
      * names another group for a word ("error" => "errors").
      *
      * @param list<string> $always Tools always listed, such as the one that lists what the others take ids from.
      * @param array<string, string> $groups
+     * @param string $read The name of the tool that calls the tools marked readOnly.
+     * @param string|null $example Words a search of this server might be, such as "create site", said in the search tool's description; no example when null.
      */
     public function discovery(
         string $search = 'tools_search',
         string $call = 'tools_call',
         array $always = [],
         array $groups = [],
+        string $read = 'tools_read',
+        ?string $example = null,
     ): static {
         $this->open();
+        if ($example !== null && (trim($example) === '' || str_contains($example, '"'))) {
+            throw new \InvalidArgumentException(
+                "The MCP server {$this->path} is given the search example \"{$example}\"; it is a few plain words, such as create site, or left out.",
+            );
+        }
         $this->discovery = [
             'search' => $search,
             'call' => $call,
             'always' => array_values($always),
             'groups' => $groups,
+            'read' => $read,
+            'example' => $example === null ? null : trim($example),
         ];
         return $this;
     }
